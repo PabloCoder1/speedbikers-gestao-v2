@@ -17547,6 +17547,16 @@ td.sb-pco-num-linha {
 .sb-skud-note-mb { margin-bottom: var(--sb-space-3); color: var(--sb-text-soft); font-size: 0.6875rem; }
 .sb-skud-rule { border-top: 1px solid var(--sb-border); }
 
+/* PREÇO E MARGEM DOS ANÚNCIOS DO SKU: preço efetivo, base riscado e a margem da conta ao lado. */
+.sb-skud-preco-nota { display: block; margin-top: 3px; color: var(--sb-text-soft); font-size: 0.5625rem; }
+.sb-skud-margem { display: grid; flex: none; justify-items: end; gap: 3px; min-width: 4.25rem; text-align: right; white-space: nowrap; }
+.sb-skud-margem-rotulo { color: var(--sb-text-soft); font-size: 0.5625rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.sb-skud-margem-valor { font-size: 0.625rem; }
+.sb-skud-anuncio-row { flex-wrap: wrap; }
+@media (max-width: 40rem) { .sb-skud-anuncio-row > .sb-skud-grow { flex-basis: 100%; } .sb-skud-anuncio-row > .sb-skud-preco { margin-right: auto; text-align: left; } }
+.sb-skud-margem-geral { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-2); padding: 0.75rem var(--sb-space-3); border-top: 1px solid var(--sb-border); font-size: 0.6875rem; }
+.sb-skud-margem-geral > b:first-child { color: var(--sb-primary); }
+
 /* PÁGINAS DE SISTEMA (lote 1 do pente fino, 18/09) — 404 dentro do Shell e a fronteira de erro. */
 .sb-system-state { display: grid; justify-items: center; gap: 0.6rem; max-width: 36rem; margin: var(--sb-space-4) auto 0; padding: 2.5rem 1.5rem; text-align: center; }
 .sb-system-state h1, .sb-system-state h2 { margin: 0; color: var(--sb-primary); font-size: 1.15rem; letter-spacing: -0.02em; }
