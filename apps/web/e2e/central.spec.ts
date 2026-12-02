@@ -501,7 +501,10 @@ test("/central/custos: cadastrar despesa fixa e entidade fiscal, validar DRE e l
   await expect(formRecorrentes.getByRole("status")).toContainText("1 despesa(s) recorrente(s) gerada(s)");
   await expect(page.getByRole("cell", { name: "Aluguel Galpão E2E", exact: true })).toHaveCount(2);
 
-  // Segunda chamada no mesmo mês não pode duplicar
+  // Segunda chamada no mesmo mês não pode duplicar. O formulário volta ao mês
+  // corrente depois do envio: nos dias 1 e 2, "dois dias atrás" é o mês
+  // anterior, e sem preencher de novo o clique geraria o mês seguinte.
+  await formRecorrentes.getByLabel("Mês de origem das despesas mensais").fill(doisDiasAtras.slice(0, 7));
   await formRecorrentes.getByRole("button", { name: "Gerar recorrentes do próximo mês" }).click();
   await expect(formRecorrentes.getByRole("status")).toContainText("nenhuma duplicidade criada");
   await expect(page.getByRole("cell", { name: "Aluguel Galpão E2E", exact: true })).toHaveCount(2);
