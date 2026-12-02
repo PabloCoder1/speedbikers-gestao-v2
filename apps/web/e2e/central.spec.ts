@@ -482,12 +482,19 @@ test("/central/custos: cadastrar despesa fixa e entidade fiscal, validar DRE e l
   await page.locator("summary", { hasText: "Cadastrar nova despesa operacional" }).click();
   const formDespesa = page.getByRole("form", { name: "Cadastrar despesa operacional" });
 
-  const doisDiasAtras = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  /*
+    A competência é ONTEM em São Paulo: o último dia do período padrão da
+    Central (30 dias completos até ontem), então a despesa entra na DRE. A
+    cópia gerada para o mês seguinte cai no dia 1º, que é hoje ou depois, e
+    fica fora do período — com "dois dias atrás" a cópia caía dentro nos
+    dias 1 e 2 e a DRE somava as duas.
+  */
+  const ontem = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(Date.now() - 86_400_000);
 
   await formDespesa.getByLabel("Nome da despesa").fill("Aluguel Galpão E2E");
   await formDespesa.getByLabel("Valor previsto (R$)").fill("4.500,00");
   await formDespesa.getByLabel("Valor realizado (R$, opcional)").fill("4.500,00");
-  await formDespesa.getByLabel("Data de competência").fill(doisDiasAtras);
+  await formDespesa.getByLabel("Data de competência").fill(ontem);
   await formDespesa.getByRole("button", { name: "Cadastrar despesa" }).click();
   await expect(formDespesa.getByRole("status")).toContainText("Despesa operacional salva");
   await expect(page.getByRole("cell", { name: "Aluguel Galpão E2E", exact: true }).first()).toBeVisible();
@@ -496,15 +503,15 @@ test("/central/custos: cadastrar despesa fixa e entidade fiscal, validar DRE e l
   await page.locator("summary", { hasText: "Gerar recorrentes do próximo mês" }).click();
   const formRecorrentes = page.getByRole("form", { name: "Gerar despesas recorrentes para o mês seguinte" });
 
-  await formRecorrentes.getByLabel("Mês de origem das despesas mensais").fill(doisDiasAtras.slice(0, 7));
+  await formRecorrentes.getByLabel("Mês de origem das despesas mensais").fill(ontem.slice(0, 7));
   await formRecorrentes.getByRole("button", { name: "Gerar recorrentes do próximo mês" }).click();
   await expect(formRecorrentes.getByRole("status")).toContainText("1 despesa(s) recorrente(s) gerada(s)");
   await expect(page.getByRole("cell", { name: "Aluguel Galpão E2E", exact: true })).toHaveCount(2);
 
   // Segunda chamada no mesmo mês não pode duplicar. O formulário volta ao mês
-  // corrente depois do envio: nos dias 1 e 2, "dois dias atrás" é o mês
-  // anterior, e sem preencher de novo o clique geraria o mês seguinte.
-  await formRecorrentes.getByLabel("Mês de origem das despesas mensais").fill(doisDiasAtras.slice(0, 7));
+  // corrente depois do envio: no dia 1, "ontem" é o mês anterior, e sem
+  // preencher de novo o clique geraria o mês seguinte.
+  await formRecorrentes.getByLabel("Mês de origem das despesas mensais").fill(ontem.slice(0, 7));
   await formRecorrentes.getByRole("button", { name: "Gerar recorrentes do próximo mês" }).click();
   await expect(formRecorrentes.getByRole("status")).toContainText("nenhuma duplicidade criada");
   await expect(page.getByRole("cell", { name: "Aluguel Galpão E2E", exact: true })).toHaveCount(2);
