@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { LeituraMargens, MargemConta } from "./purchase-analysis";
-import { explicarMargem, margemDaConta, margemGeral, precoDoAnuncio, tomDaMargem } from "./sku-preco-margem";
+import {
+  chaveDoAnuncio,
+  explicarMargem,
+  lerMargensPorAnuncio,
+  margemDaConta,
+  margemGeral,
+  precoDoAnuncio,
+  tomDaMargem,
+} from "./sku-preco-margem";
 
 describe("precoDoAnuncio", () => {
   it("com campanha que baixa o preço, o efetivo é o promocional e o base é o cadastrado", () => {
@@ -95,5 +103,44 @@ describe("explicarMargem", () => {
   it("sem venda e sem pedido coberto dizem que não há margem", () => {
     expect(explicarMargem(null, 30, "Conta X")).toContain("nenhuma venda");
     expect(explicarMargem(margemDaConta(leitura, "sku-1", "sbmotos"), 30, "Conta Y")).toContain("nenhum com frete");
+  });
+});
+
+describe("lerMargensPorAnuncio", () => {
+  const linha = (anuncio: string | null, extra: Record<string, unknown> = {}) => ({
+    marketplace: "MERCADO_LIVRE",
+    conta_id: "gmr",
+    anuncio,
+    unidades: 2,
+    pedidos: 2,
+    receita: "200.00",
+    pedidos_cobertos: 2,
+    receita_coberta: "200.00",
+    recebido_coberto: "150.00",
+    custo_coberto: "100.00",
+    pedidos_custo_atual: 0,
+    ...extra,
+  });
+
+  it("calcula a margem do anúncio pela fórmula do domínio, com numeric em texto", () => {
+    const mapa = lerMargensPorAnuncio([linha("MLB1")]);
+
+    expect(mapa?.get(chaveDoAnuncio("MERCADO_LIVRE", "gmr", "MLB1"))?.avaliacao.margin).toBe(0.25);
+  });
+
+  it("anúncio sem pedido coberto tem margem nula, nunca zero", () => {
+    const mapa = lerMargensPorAnuncio([linha("MLB2", { pedidos_cobertos: 0, receita_coberta: null, recebido_coberto: null, custo_coberto: null })]);
+
+    expect(mapa?.get(chaveDoAnuncio("MERCADO_LIVRE", "gmr", "MLB2"))?.avaliacao.margin).toBeNull();
+  });
+
+  it("linha sem anúncio (pedido em vários anúncios) fica fora", () => {
+    expect(lerMargensPorAnuncio([linha(null)])?.size).toBe(0);
+  });
+
+  it("fora do contrato devolve nulo, para a tela cair na margem da conta", () => {
+    expect(lerMargensPorAnuncio(null)).toBeNull();
+    expect(lerMargensPorAnuncio([{ anuncio: "MLB1" }])).toBeNull();
+    expect(lerMargensPorAnuncio([linha("MLB1", { receita: "abc" })])).toBeNull();
   });
 });

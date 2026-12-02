@@ -356,6 +356,85 @@ describe("get_sku_margins (D-720)", () => {
   });
 });
 
+interface MargemDoAnuncio {
+  marketplace: string;
+  conta_id: string;
+  anuncio: string | null;
+  unidades: number;
+  pedidos: number;
+  receita: number;
+  pedidos_cobertos: number;
+  receita_coberta: number | null;
+  recebido_coberto: number | null;
+  custo_coberto: number | null;
+}
+
+async function margensPorAnuncio(usuario: string, sku: string, de = DE, ate = ATE): Promise<MargemDoAnuncio[]> {
+  const rows = await asUser<Record<string, unknown>>(usuario, `select * from public.get_sku_listing_margins('${ORG}', '${sku}', '${de}', '${ate}')`);
+  const n = (v: unknown): number | null => (v === null ? null : Number(v));
+
+  return rows.map((r) => ({
+    marketplace: String(r.marketplace),
+    conta_id: String(r.conta_id),
+    anuncio: typeof r.anuncio === "string" ? r.anuncio : null,
+    unidades: Number(r.unidades),
+    pedidos: Number(r.pedidos),
+    receita: Number(r.receita),
+    pedidos_cobertos: Number(r.pedidos_cobertos),
+    receita_coberta: n(r.receita_coberta),
+    recebido_coberto: n(r.recebido_coberto),
+    custo_coberto: n(r.custo_coberto),
+  }));
+}
+
+describe("get_sku_listing_margins (margem por anúncio)", () => {
+  it("abre a conta por anúncio: o coberto e o sem frete ficam separados", async () => {
+    const linhas = await margensPorAnuncio(ADMIN, skuA);
+    const porAnuncio = new Map(linhas.map((l) => [l.anuncio, l]));
+
+    expect(porAnuncio.get("MLB972001")).toMatchObject({
+      conta_id: CONTA_A, unidades: 2, pedidos: 1, receita: 100, pedidos_cobertos: 1, receita_coberta: 100, recebido_coberto: 75, custo_coberto: 50,
+    });
+    // Sem frete observado: tem venda, não tem margem.
+    expect(porAnuncio.get("MLB972004")).toMatchObject({ conta_id: CONTA_A, pedidos: 1, receita: 40, pedidos_cobertos: 0, receita_coberta: null });
+    expect(porAnuncio.get("MLB972002")).toMatchObject({ conta_id: CONTA_B, receita_coberta: 60, recebido_coberto: 44, custo_coberto: 25 });
+    expect(porAnuncio.get("1")).toMatchObject({ marketplace: "SHOPEE", conta_id: LOJA, receita_coberta: 100, recebido_coberto: 65, custo_coberto: 25 });
+    // O cancelado não entra.
+    expect(porAnuncio.has("MLB972005")).toBe(false);
+  });
+
+  it("a soma dos anúncios de cada conta é a margem da conta em get_sku_margins", async () => {
+    const linhas = await margensPorAnuncio(ADMIN, skuA);
+    const contas = (await margens(ADMIN, [skuA])).skus[0]?.contas ?? [];
+
+    expect(contas.length).toBeGreaterThan(0);
+
+    for (const c of contas) {
+      const doConta = linhas.filter((l) => l.conta_id === c.conta_id);
+      const soma = (f: (l: MargemDoAnuncio) => number | null): number | null =>
+        doConta.some((l) => f(l) !== null) ? doConta.reduce((t, l) => t + (f(l) ?? 0), 0) : null;
+
+      expect(doConta.reduce((t, l) => t + l.pedidos, 0)).toBe(c.pedidos);
+      expect(doConta.reduce((t, l) => t + l.receita, 0)).toBe(c.receita);
+      expect(soma((l) => l.receita_coberta)).toBe(c.receita_coberta);
+      expect(soma((l) => l.recebido_coberto)).toBe(c.recebido_coberto);
+      expect(soma((l) => l.custo_coberto)).toBe(c.custo_coberto);
+    }
+  });
+
+  it("RLS: o analista só vê os anúncios da conta que ele alcança", async () => {
+    const linhas = await margensPorAnuncio(ANALISTA, skuA);
+
+    expect(linhas.map((l) => l.conta_id)).not.toContain(CONTA_B);
+    expect(linhas.some((l) => l.marketplace === "SHOPEE")).toBe(false);
+  });
+
+  it("recusa período inválido", async () => {
+    await expect(margensPorAnuncio(ADMIN, skuA, ATE, DE)).rejects.toThrow(/periodo invalido/);
+    await expect(margensPorAnuncio(ADMIN, skuA, "2025-01-01", ATE)).rejects.toThrow(/366 dias/);
+  });
+});
+
 describe("ciclo do pedido (D-722 a D-725)", () => {
   const ITENS = (q = 10) =>
     `'[{"skuId":"${skuA}","skuSnapshot":"D720-A","titleSnapshot":"A","quantityOrdered":${String(q)},"unitCost":20,"recommendedQuantity":6,"reviewRecommendation":"REDUZIR","reviewDecision":"MANTER","reviewReason":"CAMPANHA"},{"skuId":"${skuC}","skuSnapshot":"D720-C","quantityOrdered":4,"unitCost":5}]'::jsonb`;

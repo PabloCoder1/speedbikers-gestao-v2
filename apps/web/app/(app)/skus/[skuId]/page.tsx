@@ -65,8 +65,9 @@ import {
   type PedidoShopeeDoSku,
 } from "../../../../lib/sku-shopee";
 import { SeloCurvaAbc, type LeituraCurvaAbc } from "./selo-curva-abc";
-import { MargemDaConta, MargemGeral, PrecoComPromocao, type LeituraDaMargem } from "./preco-e-margem";
+import { MargemDoAnuncio, MargemGeral, PrecoComPromocao, type LeituraDaMargem } from "./preco-e-margem";
 import { lerMargens } from "../../../../lib/purchase-analysis";
+import { lerMargensPorAnuncio } from "../../../../lib/sku-preco-margem";
 import { contarLojasShopee } from "../../../../lib/marketplace";
 import { lastBusinessDays } from "../../../../lib/business-window";
 
@@ -415,27 +416,39 @@ export default async function SkuDashboardPage({
   };
 
   /*
-    A MARGEM DOS ANÚNCIOS, por conta e geral: `get_sku_margins` (5X, D-720),
-    a mesma leitura da Curva ABC, na janela dos KPIs da tela. Como o selo da
-    curva, começa junto com as outras e é aguardada só no `<Suspense>` de cada
-    margem: a lista de anúncios pinta sem esperar a leitura de pedidos.
+    A MARGEM DOS ANÚNCIOS: por anúncio (`get_sku_listing_margins`), por conta
+    e geral (`get_sku_margins`, 5X, D-720 — a mesma leitura da Curva ABC), na
+    janela dos KPIs da tela. As duas saem juntas. Como o selo da curva, começam
+    com as outras leituras e são aguardadas só no `<Suspense>` de cada margem:
+    a lista de anúncios pinta sem esperar a leitura de pedidos.
+
+    Se SÓ a leitura por anúncio falhar (por exemplo, o banco ainda sem a
+    função), a tela mostra a margem da conta e diz que é da conta.
   */
   const margensDoSku: Promise<LeituraDaMargem> =
     tab === "visao-geral" || tab === "anuncios"
-      ? Promise.resolve(
+      ? Promise.all([
           supabase.rpc("get_sku_margins", {
             p_organization_id: sku.data.organization_id,
             p_sku_ids: [sku.data.id],
             p_date_from: dateFrom,
             p_date_to: dateTo,
           }),
-        )
-          .then(({ data, error }): LeituraDaMargem => {
-            if (error !== null) return { erro: error.message };
+          supabase.rpc("get_sku_listing_margins", {
+            p_organization_id: sku.data.organization_id,
+            p_sku_id: sku.data.id,
+            p_date_from: dateFrom,
+            p_date_to: dateTo,
+          }),
+        ])
+          .then(([contas, anuncios]): LeituraDaMargem => {
+            if (contas.error !== null) return { erro: contas.error.message };
 
-            const leitura = lerMargens(data);
+            const leitura = lerMargens(contas.data);
 
-            return leitura === null ? { erro: "a leitura da margem veio num formato inesperado" } : { leitura };
+            if (leitura === null) return { erro: "a leitura da margem veio num formato inesperado" };
+
+            return { leitura, porAnuncio: anuncios.error === null ? lerMargensPorAnuncio(anuncios.data) : null };
           })
           .catch((erro: unknown): LeituraDaMargem => ({ erro: erro instanceof Error ? erro.message : String(erro) }))
       : Promise.resolve({ erro: "não lida nesta aba" });
@@ -1089,10 +1102,12 @@ export default async function SkuDashboardPage({
                           <PrecoComPromocao price={linha.price} promotional={linha.promotional_price} />
                         </span>
                         <Suspense fallback={<span className="sb-skud-margem sb-skud-soft">margem …</span>}>
-                          <MargemDaConta
+                          <MargemDoAnuncio
                             margens={margensDoSku}
                             skuId={skuId}
+                            marketplace="MERCADO_LIVRE"
                             contaId={linha.ml_account_id}
+                            anuncio={linha.item_id}
                             conta={linha.account_label ?? "desconhecida"}
                             dias={LOOKBACK_DAYS}
                           />
@@ -1422,8 +1437,8 @@ export default async function SkuDashboardPage({
                     <th className="sb-num" title="o que o cliente paga hoje; com campanha, o preço base aparece riscado embaixo">
                       Preço
                     </th>
-                    <th className="sb-num" title={`margem da conta deste anúncio nos últimos ${String(LOOKBACK_DAYS)} dias — é da conta, não do anúncio`}>
-                      Margem da conta
+                    <th className="sb-num" title={`margem deste anúncio nas vendas dos últimos ${String(LOOKBACK_DAYS)} dias; embaixo, a da conta para comparar`}>
+                      Margem
                     </th>
                     <th>Vínculo</th>
                     <th>Ações</th>
@@ -1472,10 +1487,12 @@ export default async function SkuDashboardPage({
                         </td>
                         <td className="sb-num">
                           <Suspense fallback={<span className="sb-skud-soft">…</span>}>
-                            <MargemDaConta
+                            <MargemDoAnuncio
                               margens={margensDoSku}
                               skuId={skuId}
+                              marketplace="MERCADO_LIVRE"
                               contaId={listing.ml_account_id}
+                              anuncio={listing.item_id}
                               conta={listing.account_label ?? "desconhecida"}
                               dias={LOOKBACK_DAYS}
                             />
@@ -1575,8 +1592,8 @@ export default async function SkuDashboardPage({
                           SKU do anúncio
                         </th>
                         <th className="sb-num">Preço</th>
-                        <th className="sb-num" title={`margem da loja nos últimos ${String(LOOKBACK_DAYS)} dias — é da loja, não do anúncio`}>
-                          Margem da loja
+                        <th className="sb-num" title={`margem deste anúncio (todas as variações) nas vendas dos últimos ${String(LOOKBACK_DAYS)} dias; embaixo, a da loja`}>
+                          Margem
                         </th>
                         <th className="sb-num">Estoque</th>
                         <th>Status</th>
@@ -1623,10 +1640,12 @@ export default async function SkuDashboardPage({
                             <td className="sb-num">{formatShopeeMoney(anuncio.current_price, anuncio.currency)}</td>
                             <td className="sb-num">
                               <Suspense fallback={<span className="sb-skud-soft">…</span>}>
-                                <MargemDaConta
+                                <MargemDoAnuncio
                                   margens={margensDoSku}
                                   skuId={skuId}
+                                  marketplace="SHOPEE"
                                   contaId={anuncio.shopee_shop_id}
+                                  anuncio={String(anuncio.item_id)}
                                   conta={anuncio.shop_name ?? "desconhecida"}
                                   dias={LOOKBACK_DAYS}
                                   tipo="loja"

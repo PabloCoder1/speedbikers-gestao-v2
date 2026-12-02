@@ -14,8 +14,59 @@
  * a margem é "—", nunca 0%.
  */
 
+import { evaluateSkuMargin } from "@sb/domain";
+
 import type { LeituraMargens, MargemConta, MargemRecorte } from "./purchase-analysis";
 import type { Tom } from "../components/tone";
+
+/** A chave de um anúncio na leitura por anúncio: marketplace, conta/loja e o id do anúncio. */
+export function chaveDoAnuncio(marketplace: string, contaId: string, anuncio: string): string {
+  return `${marketplace}:${contaId}:${anuncio}`;
+}
+
+/**
+ * As linhas de `get_sku_listing_margins` com a margem calculada pela MESMA
+ * fórmula do domínio de `get_sku_margins`. Linha sem anúncio (pedido da Shopee
+ * com o SKU em mais de um anúncio) fica fora: não é de anúncio nenhum.
+ * Devolve `null` se alguma linha vier fora do contrato — a tela então cai na
+ * margem da conta, em vez de mostrar número de origem duvidosa.
+ */
+export function lerMargensPorAnuncio(linhas: unknown): ReadonlyMap<string, MargemRecorte> | null {
+  if (!Array.isArray(linhas)) return null;
+
+  const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number.isFinite(Number(v)) ? Number(v) : Number.NaN);
+  const mapa = new Map<string, MargemRecorte>();
+
+  for (const cru of linhas) {
+    if (typeof cru !== "object" || cru === null) return null;
+
+    const l = cru as Record<string, unknown>;
+
+    if (typeof l.marketplace !== "string" || typeof l.conta_id !== "string") return null;
+    if (l.anuncio === null) continue;
+    if (typeof l.anuncio !== "string") return null;
+
+    const valores = [l.unidades, l.pedidos, l.receita, l.pedidos_cobertos, l.receita_coberta, l.recebido_coberto, l.custo_coberto, l.pedidos_custo_atual].map(num);
+
+    if (valores.some((v) => Number.isNaN(v))) return null;
+
+    const [units, orders, revenue, coveredOrders, coveredRevenue, coveredReceived, coveredCost, currentCostOrders] = valores;
+    const totais = {
+      units: units ?? 0,
+      orders: orders ?? 0,
+      revenue: revenue ?? 0,
+      coveredOrders: coveredOrders ?? 0,
+      coveredRevenue: coveredRevenue ?? null,
+      coveredReceived: coveredReceived ?? null,
+      coveredCost: coveredCost ?? null,
+      currentCostOrders: currentCostOrders ?? 0,
+    };
+
+    mapa.set(chaveDoAnuncio(l.marketplace, l.conta_id, l.anuncio), { ...totais, avaliacao: evaluateSkuMargin(totais) });
+  }
+
+  return mapa;
+}
 
 export interface PrecoDoAnuncio {
   /** O que o cliente paga hoje. `null` = anúncio ainda não sincronizado. */
@@ -74,7 +125,7 @@ export function tomDaMargem(margem: number | null, piso: number): Tom {
  */
 export function explicarMargem(recorte: MargemRecorte | null, dias: number, onde: string): string {
   if (recorte === null) {
-    return `${onde}: nenhuma venda deste SKU nos últimos ${String(dias)} dias — sem margem para mostrar.`;
+    return `${onde}: nenhuma venda nos últimos ${String(dias)} dias — sem margem para mostrar.`;
   }
 
   if (recorte.avaliacao.margin === null) {

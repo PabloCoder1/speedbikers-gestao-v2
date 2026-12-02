@@ -639,7 +639,13 @@ Lidas por `get_sku_margins` para uma lista de SKUs (até 500) e um período (at�
 
 A Curva ABC usa essa leitura para os SKUs da página, no período e no canal selecionados, com cobertura em pedidos e indicação de custo atual. A margem aparece para uma conta ou para o recorte consolidado e em janelas de até 366 dias.
 
-O Dashboard do SKU (visão geral e aba Anúncios) usa a mesma leitura nos últimos 30 dias: ao lado de cada anúncio, a margem da CONTA do ML ou da LOJA da Shopee daquele anúncio (dois anúncios da mesma conta mostram a mesma margem — ela não é por anúncio), e a **margem geral** do SKU, o consolidado. O tom compara com o piso da organização (`central_thresholds`, D-410): negativa em perigo, abaixo do piso em atenção. O preço ao lado é o **efetivo** (promocional do ML quando a campanha baixa o preço, D-389), com o preço base riscado e o desconto.
+O Dashboard do SKU (visão geral e aba Anúncios) usa a mesma leitura nos últimos 30 dias: ao lado de cada anúncio, a **margem do anúncio** (`get_sku_listing_margins`), com a da conta ou loja embaixo para comparar, e a **margem geral** do SKU, o consolidado. O tom compara com o piso da organização (`central_thresholds`, D-410): negativa em perigo, abaixo do piso em atenção. 
+
+| Id | Definição |
+|---|---|
+| `sku_margem_anuncio` | A razão de `sku_margem` sobre os pedidos cobertos de UM anúncio: no ML, conta + MLB do item vendido; na Shopee, loja + `item_id` (todas as variações). Pedido da Shopee com o SKU em mais de um anúncio não é de anúncio nenhum. A soma dos anúncios de uma conta é a margem da conta (teste de integração). Anúncio sem venda coberta = NULO. Sem a leitura por anúncio, a tela mostra a da conta rotulada como da conta. |
+
+O preço ao lado é o **efetivo** (promocional do ML quando a campanha baixa o preço, D-389), com o preço base riscado e o desconto.
 
 | Id | Definição |
 |---|---|

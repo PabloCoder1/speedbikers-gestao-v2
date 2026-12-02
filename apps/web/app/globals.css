@@ -17552,6 +17552,7 @@ td.sb-pco-num-linha {
 .sb-skud-margem { display: grid; flex: none; justify-items: end; gap: 3px; min-width: 4.25rem; text-align: right; white-space: nowrap; }
 .sb-skud-margem-rotulo { color: var(--sb-text-soft); font-size: 0.5625rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .sb-skud-margem-valor { font-size: 0.625rem; }
+.sb-skud-margem-conta { color: var(--sb-text-soft); font-size: 0.5625rem; }
 .sb-skud-anuncio-row { flex-wrap: wrap; }
 @media (max-width: 40rem) { .sb-skud-anuncio-row > .sb-skud-grow { flex-basis: 100%; } .sb-skud-anuncio-row > .sb-skud-preco { margin-right: auto; text-align: left; } }
 .sb-skud-margem-geral { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-2); padding: 0.75rem var(--sb-space-3); border-top: 1px solid var(--sb-border); font-size: 0.6875rem; }
