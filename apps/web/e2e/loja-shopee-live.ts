@@ -61,6 +61,31 @@ interface Pedido {
 }
 const DIA_MS = 86_400_000;
 
+const pedidos: readonly Pedido[] = [
+  ...Array.from({ length: LOJA_LIVE.pedidosCobertos }, (_, i) => ({
+    sn: `E2ELIVE${String(i + 1).padStart(2, "0")}`,
+    dia: i + 1,
+    status: "COMPLETED",
+    financeiro: true,
+  })),
+  { sn: "E2ELIVE-SEMFIN", dia: 2, status: "SHIPPED", financeiro: false },
+  { sn: "E2ELIVE-CANCEL", dia: 3, status: "CANCELLED", financeiro: false },
+];
+
+const mesEmSaoPaulo = (instante: number | string): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(instante)).slice(0, 7);
+
+/**
+ * A receita válida da loja no MÊS CORRENTE (São Paulo), que é o realizado da
+ * meta. Os pedidos ficam nos últimos 10 dias: no começo do mês parte deles é
+ * do mês anterior, e o realizado é menor que os R$ 1.100 do período.
+ */
+export function receitaValidaNoMesCorrente(): number {
+  const mes = mesEmSaoPaulo(Date.now());
+
+  return pedidos.filter((p) => p.status !== "CANCELLED" && mesEmSaoPaulo(diasAtras(p.dia)) === mes).length * LOJA_LIVE.receitaPorPedido;
+}
+
 export function clienteDeServico(): ClienteDeServico {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
   const chave = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -139,17 +164,6 @@ export async function criarLojaLive(db: ClienteDeServico): Promise<{ lojaId: str
   if (loja.error !== null) throw new Error(`loja live: ${loja.error.message}`);
 
   const lojaId = loja.data.id;
-
-  const pedidos: Pedido[] = [
-    ...Array.from({ length: LOJA_LIVE.pedidosCobertos }, (_, i) => ({
-      sn: `E2ELIVE${String(i + 1).padStart(2, "0")}`,
-      dia: i + 1,
-      status: "COMPLETED",
-      financeiro: true,
-    })),
-    { sn: "E2ELIVE-SEMFIN", dia: 2, status: "SHIPPED", financeiro: false },
-    { sn: "E2ELIVE-CANCEL", dia: 3, status: "CANCELLED", financeiro: false },
-  ];
 
   const insercaoPedidos = await db.from("shopee_orders").insert(
     pedidos.map((p) => ({
