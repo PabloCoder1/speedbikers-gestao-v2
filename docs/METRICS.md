@@ -639,6 +639,8 @@ Lidas por `get_sku_margins` para uma lista de SKUs (até 500) e um período (at�
 
 A Curva ABC usa essa leitura para os SKUs da página, no período e no canal selecionados, com cobertura em pedidos e indicação de custo atual. A margem aparece para uma conta ou para o recorte consolidado e em janelas de até 366 dias.
 
+O Dashboard do SKU (visão geral e aba Anúncios) usa a mesma leitura nos últimos 30 dias: ao lado de cada anúncio, a margem da CONTA do ML ou da LOJA da Shopee daquele anúncio (dois anúncios da mesma conta mostram a mesma margem — ela não é por anúncio), e a **margem geral** do SKU, o consolidado. O tom compara com o piso da organização (`central_thresholds`, D-410): negativa em perigo, abaixo do piso em atenção. O preço ao lado é o **efetivo** (promocional do ML quando a campanha baixa o preço, D-389), com o preço base riscado e o desconto.
+
 | Id | Definição |
 |---|---|
 | `sku_margem` | `(recebido_coberto − custo_coberto) ÷ receita_coberta`, só pedidos cobertos. ML: a regra de 5F (preço − comissão − frete do vendedor; taxa fixa, parcelamento e Mercado Pago fora). Shopee: a de 5U (escrow + ajustes depois do repasse). Zero cobertura = NULO. |
