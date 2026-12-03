@@ -12,14 +12,14 @@
 
 | | |
 |---|---|
-| **Atualizado em** | 2026-11-23 |
+| **Atualizado em** | 2026-12-03 |
 | **Branch** | `main` (única; em 23/09 a `fix/guardas-prod-d348` foi renomeada para `main`, virou a branch padrão do repositório e a `v3` foi aposentada — a tag `v2-final` guarda o último estado da main antiga, da V2). |
-| **HEAD conhecido** | `main`: `c6b45881` (#332, incluindo #330), conferido no alias Vercel Production. CI verde em `2da04c93`: 1.197 SQL e 342 E2E. Fechamento documental sem mudança de código. Página nova deve ser dinâmica (D-331). |
+| **HEAD conhecido** | `main`: `632d6101` (#429, depois do #428), CI verde. Página nova deve ser dinâmica (D-331). |
 | **Fechamento da V3** | **190 de 213 itens do ROADMAP fechados (89%)** — 21 abertos e 2 parciais (recontados em D-337; o item de produção fechou em D-350). Dos 21, **3 são bloqueadores**, todos hardening/lançamento (D-223): backup e restore verificados, testes de carga e rollout. Saíram a revisão de segurança (D-331), a UX da republicação (D-295) e a criação de produção (D-350) |
 | **Deploy Dev** | Faturamento GCP desativado na consulta de 11/11. Revisões configuradas `api-00042-8wd` e `worker-00053-z26`. A pausa das rotinas do Dev foi registrada em D-350. |
 | **Supabase** | Hosted Dev `nmgccyqquwxecqffsidr` e antigo prod `imvjfgnaprqsfjlnsyev`: INACTIVE (MCP, 18/11). Produção operacional na VM `sb-db` (`speedbikers-prod`), conferida via IAP/SSH em READ ONLY e web autenticada. [VM](../infra/vm/README.md). |
-| **Produção** | Vercel `c6b45881`, deployment `dpl_CHapXyGvMR73VtV4Gxsq1yMPa5bF` READY, alias principal confirmado. Compras/importação/reposição conferidas sem escrita; runtime sem error/fatal na janela consultada. API/worker não revalidados nesta frente. |
-| **Migrations** | VM até `20261124130000` (D-860 a D-862 por SSH em 24/11; D-858 em 23/11); antes, 17 versões verificadas após `20261022170000`, sem reaplicação. SSH relatado em 18/11, não workflow. Snapshot READY; restore completo do dump + 17 SQLs ensaiados; 64 objetos sem divergência de definição. Workflow hosted pausado. [VM](../infra/vm/README.md). |
+| **Produção** | Vercel `632d6101` (status "Vercel" do commit concluído). Dashboard do SKU com preço e margem por anúncio conferido em 03/12. API/worker não revalidados nesta frente. |
+| **Migrations** | VM com 349, topo `20261202170000` (margem por anúncio, por SSH em 03/12, antes do merge do #429); D-860 a D-862 em 24/11, D-858 em 23/11; antes, 17 versões verificadas após `20261022170000`, sem reaplicação. SSH relatado em 18/11, não workflow. Snapshot READY; restore completo do dump + 17 SQLs ensaiados; 64 objetos sem divergência de definição. Workflow hosted pausado. [VM](../infra/vm/README.md). |
 | **Compras (D-720 a D-725, D-760 a D-764, D-767, D-792)** | No ar: compras inteligentes, pedido já feito, importação anterior (#332) e invoice/proforma com preço e documento (D-767). D-792: receber dá entrada no LOCAL (ENTRADA_COMPRA), a conferência cria o SKU que falta e a fila mostra a moeda do pedido; migration `20261119180000`. A moeda da invoice também é lida do formato numérico da célula (nota em D-767). Pendente: workflow de banco. [Evidências](archive/handoffs/2026-11-18_integracao-compras-importacao.md). |
 | **Notas (D-765, D-766)** | D-765 no ar (api `api-00040-fr5`, worker `worker-00059-mjc`). D-766 na main (#335), api não reconferida. |
 | **Catálogo (D-860 a D-862)** | No ar desde 24/11: migrations `20261124100000` a `130000` na VM, worker `00061` e api `00043` em `f3b05a26`. |
@@ -28,7 +28,7 @@
 
 ### O que está pronto
 
-Entregas até setembro em `docs/archive/handoffs/2026-10-15_o-que-esta-pronto-de-setembro.md`. Margem por SKU na Curva ABC, no Ranking e no Dashboard do SKU (METRICS 5N e 5X).
+Entregas até setembro em `docs/archive/handoffs/2026-10-15_o-que-esta-pronto-de-setembro.md`. Margem por SKU na Curva ABC, no Ranking e no Dashboard do SKU (METRICS 5N e 5X); no Dashboard, preço efetivo e base e margem por anúncio (`get_sku_listing_margins`), conta e geral (#428, #429).
 
 Detalhe por fase: `docs/ROADMAP.md`. Motivo de cada decisão:
 `docs/DECISIONS_INDEX.md` → `D-xxx` em `docs/DECISIONS.md`.
