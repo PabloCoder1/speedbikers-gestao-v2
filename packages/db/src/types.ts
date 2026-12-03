@@ -7405,6 +7405,27 @@ export type Database = {
         // campanhas. A forma tipada mora em apps/web/lib/sinais-ads.ts.
         Returns: Json
       }
+      get_sku_listing_margins: {
+        Args: {
+          p_date_from: string
+          p_date_to: string
+          p_organization_id: string
+          p_sku_id: string
+        }
+        Returns: {
+          anuncio: string
+          conta_id: string
+          custo_coberto: number
+          marketplace: string
+          pedidos: number
+          pedidos_cobertos: number
+          pedidos_custo_atual: number
+          receita: number
+          receita_coberta: number
+          recebido_coberto: number
+          unidades: number
+        }[]
+      }
       get_sku_margins: {
         Args: {
           p_date_from: string

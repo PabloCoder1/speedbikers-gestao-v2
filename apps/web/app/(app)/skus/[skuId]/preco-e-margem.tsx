@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 
 import { TOM } from "../../../../components/tone";
 import { formatCount, formatCurrency, formatPercent } from "../../../../lib/format";
-import type { LeituraMargens } from "../../../../lib/purchase-analysis";
+import type { LeituraMargens, MargemRecorte } from "../../../../lib/purchase-analysis";
 import {
+  chaveDoAnuncio,
   explicarMargem,
   margemDaConta,
   margemGeral,
@@ -12,7 +13,13 @@ import {
 } from "../../../../lib/sku-preco-margem";
 
 /** A margem do SKU, ou a falha da leitura — a tela diz qual dos dois. */
-export type LeituraDaMargem = { readonly leitura: LeituraMargens } | { readonly erro: string };
+export type LeituraDaMargem =
+  | {
+      readonly leitura: LeituraMargens;
+      /** `null` = a leitura por anúncio falhou: a tela mostra a margem da conta. */
+      readonly porAnuncio: ReadonlyMap<string, MargemRecorte> | null;
+    }
+  | { readonly erro: string };
 
 /**
  * O preço do anúncio com a campanha: o que o cliente paga em destaque e o
@@ -55,21 +62,30 @@ export function PrecoComPromocao({
 }
 
 /**
- * A margem da CONTA do anúncio nos últimos dias. Chega depois do resto do
- * painel (o `<Suspense>` de quem chama): é uma leitura de pedidos, e a lista
- * de anúncios não precisa esperar por ela.
+ * A margem DO ANÚNCIO nos últimos dias (`get_sku_listing_margins`), com a da
+ * conta (ou loja) embaixo para comparar. Chega depois do resto do painel (o
+ * `<Suspense>` de quem chama): é uma leitura de pedidos, e a lista de anúncios
+ * não precisa esperar por ela.
+ *
+ * Sem a leitura por anúncio (falhou, ou o banco ainda não tem a função), a
+ * célula mostra a margem da conta e diz que é da conta — nunca a da conta
+ * fingindo ser a do anúncio.
  */
-export async function MargemDaConta({
+export async function MargemDoAnuncio({
   margens,
   skuId,
+  marketplace,
   contaId,
+  anuncio,
   conta,
   dias,
   tipo = "conta",
 }: {
   margens: Promise<LeituraDaMargem>;
   skuId: string;
+  marketplace: "MERCADO_LIVRE" | "SHOPEE";
   contaId: string;
+  anuncio: string;
   conta: string;
   dias: number;
   /** "loja" na Shopee: a margem é da loja, e a dica diz isso. */
@@ -85,20 +101,43 @@ export async function MargemDaConta({
     );
   }
 
-  const recorte = margemDaConta(lida.leitura, skuId, contaId);
-  const valor = recorte?.avaliacao.margin ?? null;
+  const piso = lida.leitura.margemMinima;
+  const daConta = margemDaConta(lida.leitura, skuId, contaId);
+  const valorConta = daConta?.avaliacao.margin ?? null;
+  const explicacaoConta = explicarMargem(daConta, dias, `Margem da ${tipo} ${conta}`);
+
+  if (lida.porAnuncio === null) {
+    return (
+      <span className="sb-skud-margem" title={`${explicacaoConta} A margem por anúncio não pôde ser lida; esta é a da ${tipo}.`}>
+        <span className="sb-skud-margem-rotulo">margem da {tipo}</span>
+        <ValorDaMargem valor={valorConta} piso={piso} />
+      </span>
+    );
+  }
+
+  const doAnuncio = lida.porAnuncio.get(chaveDoAnuncio(marketplace, contaId, anuncio)) ?? null;
 
   return (
-    <span className="sb-skud-margem" title={explicarMargem(recorte, dias, `Margem da ${tipo} ${conta}`)}>
+    <span
+      className="sb-skud-margem"
+      title={`${explicarMargem(doAnuncio, dias, `Margem do anúncio ${anuncio}`)}\n${explicacaoConta}`}
+    >
       <span className="sb-skud-margem-rotulo">margem {String(dias)}d</span>
-      {valor === null ? (
-        <b className="sb-skud-soft">—</b>
-      ) : (
-        <b className="sb-status sb-skud-margem-valor" style={TOM[tomDaMargem(valor, lida.leitura.margemMinima)]}>
-          {formatPercent(valor)}
-        </b>
-      )}
+      <ValorDaMargem valor={doAnuncio?.avaliacao.margin ?? null} piso={piso} />
+      <span className="sb-skud-margem-conta">
+        {tipo} {formatPercent(valorConta)}
+      </span>
     </span>
+  );
+}
+
+function ValorDaMargem({ valor, piso }: { valor: number | null; piso: number }): ReactNode {
+  if (valor === null) return <b className="sb-skud-soft">—</b>;
+
+  return (
+    <b className="sb-status sb-skud-margem-valor" style={TOM[tomDaMargem(valor, piso)]}>
+      {formatPercent(valor)}
+    </b>
   );
 }
 
