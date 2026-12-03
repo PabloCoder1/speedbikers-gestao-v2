@@ -407,10 +407,12 @@ test("/central: a Shopee entra no lado a lado e na meta de cada marketplace (D-4
   const cadaMarketplace = page.getByRole("region", { name: "Meta de cada marketplace" });
 
   // O realizado é do MÊS corrente, não do período: no começo do mês parte dos
-  // pedidos dos últimos 10 dias é do mês anterior.
+  // pedidos dos últimos 10 dias é do mês anterior. Procurado SÓ no painel da
+  // Shopee: o do Mercado Livre pode ter o mesmo valor no mês.
   const realizado = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2 }).format(receitaValidaNoMesCorrente());
+  const metaDaShopee = cadaMarketplace.getByRole("region", { name: "Shopee", exact: true });
 
-  await expect(cadaMarketplace.getByText(new RegExp(`Realizado até agora: ${dinheiro(realizado).source}`, "u"))).toBeVisible();
+  await expect(metaDaShopee.getByText(new RegExp(`Realizado até agora: ${dinheiro(realizado).source}`, "u"))).toBeVisible();
   await expect(cadaMarketplace.getByText("A Shopee ainda não entra na meta")).toHaveCount(0);
   // Só o realizado soma entre escopos; cada projeção usa a janela do próprio histórico (D-473, D-486).
   await expect(cadaMarketplace.getByText(/as projeções não somam/u)).toBeVisible();
